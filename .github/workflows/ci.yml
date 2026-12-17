@@ -2,6 +2,14 @@ name: CI
 
 on:
   workflow_dispatch:
+    inputs:
+      target:
+        description: Device to build
+        required: true
+        type: choice
+        options:
+          - m52xq
+        default: m52xq
   pull_request:
   push:
     branches:
@@ -43,8 +51,12 @@ jobs:
       - name: Generate CI matrix
         id: generate-matrix
         run: |
-          matrix="$(find target -mindepth 1 -maxdepth 1 -type d -printf '%f\n' \
-            | sort | jq -R -s -c 'split("\n") | map(select(length > 0))')"
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            matrix='["${{ inputs.target }}"]'
+          else
+            matrix="$(find target -mindepth 1 -maxdepth 1 -type d -printf '%f\\n' \
+              | sort | jq -R -s -c 'split("\\n") | map(select(length > 0))')"
+          fi
           echo "$matrix"
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
 
@@ -114,7 +126,7 @@ jobs:
             echo "WORK_DIR=$WORK_DIR"
             echo "TMP_DIR=$TMP_DIR"
           } >> "$GITHUB_ENV"
-          sed -e "/Automatically/d" -e "s/\"//g" "$OUT_DIR/config.sh" >> "$GITHUB_ENV"
+          sed -e "/Automatically/d" -e "s/\\"//g" "$OUT_DIR/config.sh" >> "$GITHUB_ENV"
           echo "$TOOLS_DIR/bin" >> "$GITHUB_PATH"
 
       - name: Build dependencies
